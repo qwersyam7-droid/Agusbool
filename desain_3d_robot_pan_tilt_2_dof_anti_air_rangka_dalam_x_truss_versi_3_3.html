@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desain 3D Robot Pan-Tilt 2-DOF Anti Air & Rangka Dalam X-Truss - Versi 3.3</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+            user-select: none;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+        canvas:active {
+            cursor: grabbing;
+        }
+        /* Custom Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+            border: 2px solid #ffffff;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #334155;
+            border-radius: 3px;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.84);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .annotation-badge {
+            position: absolute;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.2s ease;
+        }
+    </style>
+</head>
+<body class="text-slate-100">
+
+<div id="canvas-container">
+    <!-- 3D Canvas injected here -->
+
+    <!-- Header Info -->
+    <div class="absolute top-4 left-4 right-4 md:right-auto md:w-[430px] glass-panel rounded-2xl p-4 shadow-2xl z-10">
+        <div class="flex items-center justify-between mb-1">
+            <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                VERSI 3.3 • IP65 WATERPROOF + X-TRUSS CORE
+            </span>
+            <span class="text-xs text-slate-400 font-mono">ESP32 + 2× MG90S WP</span>
+        </div>
+        <h1 class="text-lg font-bold text-white tracking-tight">Robot Pan-Tilt 2-DOF Anti Air (Rangka Dalam X-Truss)</h1>
+        <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+            <strong class="text-cyan-300">Selubung Kedap Air + O-Ring Silikon</strong> • <strong class="text-slate-200">Balok 15×15×5 cm</strong> (ESP32 & Power Bank internal) • <strong class="text-amber-400">Tiang 10 cm & 4 cm (4×4 cm)</strong> dengan <strong class="text-amber-300">Rangka Dalam X-Truss 4 Pilar + Sekat Horizontal</strong> • <strong class="text-emerald-400">Pelat 11×7 cm Bingkai Oranye</strong>.
+        </p>
+        <!-- Camera Presets -->
+        <div class="grid grid-cols-4 gap-1.5 mt-3 pt-2.5 border-t border-slate-700/70">
+            <button onclick="setCameraView('iso')" class="py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600/80 transition">Isometrik</button>
+            <button onclick="setCameraView('front')" class="py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600/80 transition">Depan</button>
+            <button onclick="setCameraView('side')" class="py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600/80 transition">Samping</button>
+            <button onclick="setCameraView('top')" class="py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600/80 transition">Atas</button>
+        </div>
+    </div>
+
+    <!-- Floating Engineering Labels (Updated via JS 3D Projection) -->
+    <div id="labels-container" class="absolute inset-0 pointer-events-none overflow-hidden z-0">
+        <!-- Component Badges -->
+        <div id="label-servo1" class="annotation-badge bg-slate-900/90 border border-orange-500/60 text-orange-300 text-[11px] font-medium px-2.5 py-1 rounded-lg shadow-lg whitespace-nowrap">
+            <span class="inline-block w-2 h-2 rounded-full bg-orange-500 mr-1.5"></span>Servo 1 WP + Tudung Labyrinth & O-Ring
+        </div>
+        <div id="label-servo2" class="annotation-badge bg-slate-900/90 border border-sky-500/60 text-sky-300 text-[11px] font-medium px-2.5 py-1 rounded-lg shadow-lg whitespace-nowrap">
+            <span class="inline-block w-2 h-2 rounded-full bg-sky-400 mr-1.5"></span>Servo 2 Tilt + Seal Clevis O-Ring (90°=Tegak)
+        </div>
+        <div id="label-esp32" class="annotation-badge bg-slate-900/90 border border-purple-500/60 text-purple-300 text-[11px] font-medium px-2.5 py-1 rounded-lg shadow-lg whitespace-nowrap">
+            <span class="inline-block w-2 h-2 rounded-full bg-purple-400 mr-1.5"></span>ESP32 + Power Bank + Cable Gland (Kedap Air)
+        </div>
+        <div id="label-ribs" class="annotation-badge bg-slate-900/90 border border-amber-500/70 text-amber-300 text-[11px] font-medium px-2.5 py-1 rounded-lg shadow-lg whitespace-nowrap">
+            <span class="inline-block w-2 h-2 rounded-full bg-amber-400 mr-1.5"></span>Rangka Dalam X-Truss 4 Pilar + Sekat & Conduit
+        </div>
+        <div id="label-tip" class="annotation-badge bg-slate-900/90 border border-emerald-400/70 text-emerald-200 text-[11px] font-semibold px-2.5 py-1 rounded-lg shadow-lg whitespace-nowrap">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1.5"></span>Pelat Solid 11 × 7 cm (Bingkai Oranye)
+        </div>
+
+        <!-- Per-Side Dimension Badges -->
+        <div id="label-dim-lower" class="annotation-badge bg-amber-950/90 border border-amber-400/80 text-amber-300 text-[11px] font-mono font-bold px-2 py-0.5 rounded shadow-lg whitespace-nowrap">
+            ↕ Tiang Bawah: 10 cm (4 × 4 cm)
+        </div>
+        <div id="label-dim-upper" class="annotation-badge bg-amber-950/90 border border-amber-400/80 text-amber-300 text-[11px] font-mono font-bold px-2 py-0.5 rounded shadow-lg whitespace-nowrap">
+            ↕ Tiang Atas: 4 cm (4 × 4 cm)
+        </div>
+        <div id="label-dim-board" class="annotation-badge bg-emerald-950/90 border border-emerald-400/80 text-emerald-300 text-[11px] font-mono font-bold px-2 py-0.5 rounded shadow-lg whitespace-nowrap">
+            📐 Pelat Atas: 11 cm × 7 cm
+        </div>
+        <div id="label-dim-base" class="annotation-badge bg-slate-900/95 border border-cyan-400/80 text-cyan-300 text-[11px] font-mono font-bold px-2 py-0.5 rounded shadow-lg whitespace-nowrap">
+            📦 Alas Balok Kedap Air: 15 × 15 × 5 cm
+        </div>
+    </div>
+
+    <!-- Controls Sidebar / Bottom Sheet -->
+    <div class="absolute bottom-4 left-4 right-4 md:left-auto md:top-4 md:bottom-auto md:w-80 glass-panel rounded-2xl p-4 shadow-2xl z-10 flex flex-col gap-3.5">
+        
+        <!-- Servo 1 Control -->
+        <div>
+            <div class="flex justify-between items-center mb-1.5">
+                <label for="servo1-slider" class="text-xs font-semibold text-orange-400 flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+                    1. Putar Seluruh Tiang (Pan)
+                </label>
+                <span id="servo1-val" class="text-xs font-mono bg-slate-800 px-2 py-0.5 rounded text-white border border-slate-700">90°</span>
+            </div>
+            <input type="range" id="servo1-slider" min="0" max="180" value="90" class="w-full">
+            <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-mono">
+                <span>0° (Kiri)</span>
+                <span>90° (Depan)</span>
+                <span>180° (Kanan)</span>
+            </div>
+        </div>
+
+        <!-- Servo 2 Control -->
+        <div>
+            <div class="flex justify-between items-center mb-1.5">
+                <label for="servo2-slider" class="text-xs font-semibold text-sky-400 flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+                    2. Ayun Tiang Atas 4 cm (Tilt)
+                </label>
+                <span id="servo2-val" class="text-xs font-mono bg-slate-800 px-2 py-0.5 rounded text-sky-300 border border-sky-500/40">90° (Tegak)</span>
+            </div>
+            <input type="range" id="servo2-slider" min="0" max="180" value="90" class="w-full">
+            <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-mono">
+                <span>0° (Kiri)</span>
+                <span class="text-sky-400 font-semibold">90° (Tegak)</span>
+                <span>180° (Kanan)</span>
+            </div>
+        </div>
+
+        <!-- Quick Position Presets for Servo 2 -->
+        <div class="grid grid-cols-3 gap-1.5">
+            <button id="btn-left" class="py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-sky-900/50 text-slate-200 border border-slate-700 hover:border-sky-500/50 transition">
+                ⬅️ Kiri (0°)
+            </button>
+            <button id="btn-up" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 transition">
+                ⬆️ Tegak (90°)
+            </button>
+            <button id="btn-right" class="py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-sky-900/50 text-slate-200 border border-slate-700 hover:border-sky-500/50 transition">
+                Kanan (180°) ➡️
+            </button>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="grid grid-cols-2 gap-2 pt-1.5 border-t border-slate-700/70">
+            <button id="btn-xray" class="col-span-2 py-2 px-3 rounded-xl text-xs font-semibold bg-cyan-600/30 hover:bg-cyan-600/45 text-cyan-200 border border-cyan-400/60 transition flex items-center justify-center gap-1.5 shadow-lg shadow-cyan-950/50">
+                <svg class="w-4 h-4 text-cyan-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                X-Ray / Lihat Rangka X-Truss Dalam: Off
+            </button>
+            <button id="btn-auto" class="py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition flex items-center justify-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                Simulasi Otomatis
+            </button>
+            <button id="btn-explode" class="py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition flex items-center justify-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
+                Bongkar Pasang
+            </button>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1.5">
+            <button id="btn-dim" class="py-1.5 px-1.5 rounded-xl text-[11px] font-medium bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition">
+                Ukuran: On
+            </button>
+            <button id="btn-wireframe" class="py-1.5 px-1.5 rounded-xl text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">
+                CAD Wire
+            </button>
+            <button id="btn-labels" class="py-1.5 px-1.5 rounded-xl text-[11px] font-medium bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:bg-sky-500/30 transition">
+                Label: On
+            </button>
+            <button id="btn-reset" class="py-1.5 px-1.5 rounded-xl text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">
+                Reset
+            </button>
+        </div>
+
+        <!-- View ESP32 Code Button -->
+        <button id="btn-code-modal" class="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-purple-600/25 hover:bg-purple-600/40 text-purple-300 border border-purple-500/50 transition flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+            Lihat & Salin Kode ESP32 (.ino)
+        </button>
+
+        <!-- Helper Hint -->
+        <div class="text-[11px] text-slate-400 text-center bg-slate-950/50 py-1.5 px-2 rounded-lg border border-slate-800/80">
+            🖱️ Geser putar • Klik kanan geser • Scroll Zoom
+        </div>
+    </div>
+
+    <!-- ESP32 Code Modal -->
+    <div id="code-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-950/60">
+                <div>
+                    <h2 class="text-sm font-bold text-white">Kode Mikrokontroler ESP32 (2-DOF Pan-Tilt SG90)</h2>
+                    <p class="text-[11px] text-slate-400">GPIO 13 = Servo 1 (Base Pan) • GPIO 14 = Servo 2 (Top Tilt, 90° = Tegak)</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btn-copy-code" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-600 hover:bg-purple-500 text-white transition">
+                        Salin Kode
+                    </button>
+                    <button id="btn-close-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                        ✕
+                    </button>
+                </div>
+            </div>
+            <pre id="esp32-code-block" class="p-4 text-xs font-mono text-purple-300 overflow-auto leading-relaxed bg-slate-950 select-text">#include &lt;ESP32Servo.h&gt;
+
+// Konfigurasi Pin GPIO pada ESP32 (di dalam Alas Balok 15x15x5 cm)
+const int PIN_SERVO_PAN  = 13;  // Servo 1: Putar seluruh tiang (0° - 180°)
+const int PIN_SERVO_TILT = 14;  // Servo 2: Ayun tiang atas 4 cm (0°=Kiri, 90°=Tegak, 180°=Kanan)
+
+Servo servoPan;
+Servo servoTilt;
+
+int posPan  = 90;
+int posTilt = 90;
+
+void setup() {
+  Serial.begin(115200);
+  
+  // Alokasi timer PWM khusus ESP32
+  ESP32PWM::allocateTimer(0);
+  ESP32PWM::allocateTimer(1);
+  
+  servoPan.setPeriodHertz(50);   // Frekuensi standar servo SG90 (50 Hz)
+  servoTilt.setPeriodHertz(50);
+  
+  servoPan.attach(PIN_SERVO_PAN, 500, 2400);
+  servoTilt.attach(PIN_SERVO_TILT, 500, 2400);
+  
+  // Posisi awal netral: Menghadap depan (90°) & tiang atas tegak lurus (90°)
+  gerakHalus(90, 90, 15);
+  Serial.println("Sistem Pan-Tilt 2-DOF ESP32 Siap!");
+}
+
+void loop() {
+  // Simulasi gerak otomatis 2-DOF
+  gerakHalus(90, 10, 12);   // Ayun tiang atas ke Kiri
+  delay(400);
+  gerakHalus(90, 170, 12);  // Ayun tiang atas ke Kanan
+  delay(400);
+  gerakHalus(90, 90, 12);   // Kembali Tegak Lurus (90°)
+  delay(500);
+  gerakHalus(30, 90, 14);   // Putar dasar tiang ke Kiri
+  gerakHalus(150, 90, 14);  // Putar dasar tiang ke Kanan
+  gerakHalus(90, 90, 14);   // Kembali ke tengah
+  delay(600);
+}
+
+void gerakHalus(int targetPan, int targetTilt, int jedaMs) {
+  targetPan  = constrain(targetPan, 0, 180);
+  targetTilt = constrain(targetTilt, 0, 180);
+  
+  while (posPan != targetPan || posTilt != targetTilt) {
+    if (posPan < targetPan) posPan++;
+    else if (posPan > targetPan) posPan--;
+    
+    if (posTilt < targetTilt) posTilt++;
+    else if (posTilt > targetTilt) posTilt--;
+    
+    servoPan.write(posPan);
+    servoTilt.write(posTilt);
+    delay(jedaMs);
+  }
+}</pre>
+        </div>
+    </div>
+</div>
+
+<script>
+    /**
+     * 3D CAD Visualization - Rancangan Modifikasi Pan-Tilt 2-DOF Waterproof & X-Truss Core (Versi 3.3)
+     * Exact Scale: 1 Scene Unit = 1.0 cm (10 mm)
+     * - Sealed Block Base: 15 cm × 15 cm × 5 cm (with Beveled Corners, Bottom Lid, Silicone O-Ring Gasket, ESP32, Power Bank & Cable Gland)
+     * - Base Pan Rotary Labyrinth Drip Skirt & Silicone Shaft O-Ring
+     * - Lower Static Pillar: Height 10 cm, 4 cm × 4 cm waterproof outer shroud wrapping a 4-Pillar X-Truss internal core + horizontal baffle plates + isolated cable conduit
+     * - Sealed Clevis Joint with Dual Shaft O-Rings & Overhanging Splash Guard
+     * - Upper Moving Pillar: Height 4 cm, 4 cm × 4 cm waterproof outer shroud wrapping a 4-Pillar X-Truss internal core + conduit
+     * - Top Solid Mounting Plate: 11 cm × 7 cm white deck with orange perimeter rim, 1 cm grid & blind M3 mounting holes
+     */
+    let scene, camera, renderer;
+    let baseGroup, baseShellGroup, bottomLidGroup, baseGasketMesh, dripSkirtGroup, cableGlandGroup;
+    let panTurretGroup, lowerPillarGroup, lowerOuterShellGroup, lowerRibsAnchor, uBracketGroup, tiltArmGroup, upperOuterShellGroup;
+    let servo1Group, servo2Group, esp32Group, powerBankGroup, tipMarker, topBoardGroup;
+    let lowerDimGroup, upperDimGroup, boardDimGroup, baseDimGroup;
+    let lowerDimAnchor, upperDimAnchor, boardDimAnchor, baseDimAnchor;
+
+    // Exact Dimensions in cm (1 unit = 1 cm)
+    const BASE_LENGTH = 15.0;       // 15 cm
+    const BASE_WIDTH = 15.0;        // 15 cm
+    const BASE_HEIGHT = 5.0;        // 5 cm
+    const LID_THICKNESS = 0.55;     // 0.55 cm bottom access lid
+
+    const PILLAR_SIDE = 4.0;        // 4 cm × 4 cm cross-section
+    const LOWER_PILLAR_H = 10.0;    // 10 cm lower static pillar
+    const UPPER_PILLAR_H = 4.0;     // 4 cm upper tilting pillar
+    const BRACKET_HEIGHT = 2.6;     // U-bracket hinge height
+
+    const PLATE_LENGTH = 11.0;      // 11 cm top mounting plate
+    const PLATE_WIDTH = 7.0;        // 7 cm top mounting plate
+    const PLATE_THICKNESS = 0.35;   // 0.35 cm solid plate
+
+    // Animation & UI States
+    let panAngleDeg = 90;
+    let tiltAngleDeg = 90;
+    let isAutoMode = false;
+    let isExploded = false;
+    let isXrayMode = false;
+    let isWireframe = false;
+    let explodeFactor = 0;
+    let showLabels = true;
+    let showDimensions = true;
+    let clock = new THREE.Clock();
+
+    // Camera Orbit & Pan Variables
+    let isDragging = false;
+    let isPanning = false;
+    let previousMousePosition = { x: 0, y: 0 };
+    let cameraSpherical = {
+        radius: 42,
+        theta: Math.PI / 4.8,
+        phi: Math.PI / 2.7
+    };
+    const cameraTarget = new THREE.Vector3(0, 10.5, 0);
+
+    // Materials
+    const materials = {
+        graphiteBlock: new THREE.MeshStandardMaterial({
+            color: 0x334155,
+            roughness: 0.45,
+            metalness: 0.15,
+            transparent: true,
+            opacity: 1.0
+        }),
+        slateDark: new THREE.MeshStandardMaterial({
+            color: 0x0f172a,
+            roughness: 0.6,
+            metalness: 0.2
+        }),
+        bracketGrey: new THREE.MeshStandardMaterial({
+            color: 0x94a3b8,
+            roughness: 0.38,
+            metalness: 0.25,
+            transparent: true,
+            opacity: 1.0
+        }),
+        siliconeORing: new THREE.MeshStandardMaterial({
+            color: 0x06b6d4,
+            roughness: 0.4,
+            metalness: 0.05
+        }),
+        conduitPipe: new THREE.MeshStandardMaterial({
+            color: 0x475569,
+            roughness: 0.5,
+            metalness: 0.2
+        }),
+        esp32Pcb: new THREE.MeshStandardMaterial({
+            color: 0x1e1b4b,
+            roughness: 0.4,
+            metalness: 0.2
+        }),
+        rfShieldMetal: new THREE.MeshStandardMaterial({
+            color: 0xcbd5e1,
+            roughness: 0.25,
+            metalness: 0.85
+        }),
+        powerBankBody: new THREE.MeshStandardMaterial({
+            color: 0x1e293b,
+            roughness: 0.4,
+            metalness: 0.4
+        }),
+        servoBlue: new THREE.MeshPhysicalMaterial({
+            color: 0x0b4f9f,
+            roughness: 0.25,
+            metalness: 0.1,
+            transmission: 0.22,
+            transparent: true,
+            opacity: 0.92
+        }),
+        servoLabel: new THREE.MeshStandardMaterial({
+            color: 0xd9a72e,
+            roughness: 0.5
+        }),
+        whiteHorn: new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.3
+        }),
+        metalScrew: new THREE.MeshStandardMaterial({
+            color: 0xcbd5e1,
+            roughness: 0.25,
+            metalness: 0.85
+        }),
+        wireRed: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.5 }),
+        wireOrange: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 }),
+        dimGold: new THREE.MeshBasicMaterial({ color: 0xfbbf24 }),
+        dimEmerald: new THREE.MeshBasicMaterial({ color: 0x34d399 }),
+        dimCyan: new THREE.MeshBasicMaterial({ color: 0x22d3ee }),
+        protractorArc: new THREE.MeshBasicMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.28,
+            side: THREE.DoubleSide
+        }),
+        rubberGrommet: new THREE.MeshStandardMaterial({
+            color: 0x0f172a,
+            roughness: 0.85,
+            metalness: 0.05
+        }),
+        orangeRim: new THREE.MeshStandardMaterial({
+            color: 0xff5a00,
+            roughness: 0.36,
+            metalness: 0.06
+        }),
+        pillarShroud: new THREE.MeshStandardMaterial({
+            color: 0xe2e8f0,
+            roughness: 0.34,
+            metalness: 0.08,
+            transparent: true,
+            opacity: 1.0
+        }),
+        trussWhite: new THREE.MeshStandardMaterial({
+            color: 0xf8fafc,
+            roughness: 0.35,
+            metalness: 0.05
+        }),
+        internalRibAmber: new THREE.MeshStandardMaterial({
+            color: 0xf59e0b,
+            roughness: 0.4,
+            metalness: 0.1
+        })
+    };
+
+    /**
+     * Helper: Build a detailed SG90 / MG90S Micro Servo mesh
+     */
+    function createSG90Servo() {
+        const group = new THREE.Group();
+
+        const body = new THREE.Mesh(
+            new THREE.BoxGeometry(1.2, 2.25, 2.25),
+            materials.servoBlue
+        );
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+
+        const ears = new THREE.Mesh(
+            new THREE.BoxGeometry(1.2, 0.18, 3.2),
+            materials.servoBlue
+        );
+        ears.position.set(0, 0.55, 0);
+        ears.castShadow = true;
+        group.add(ears);
+
+        const label = new THREE.Mesh(
+            new THREE.BoxGeometry(1.22, 0.95, 1.5),
+            materials.servoLabel
+        );
+        label.position.set(0, -0.15, 0);
+        group.add(label);
+
+        const gearHousing1 = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.58, 0.58, 0.4, 24),
+            materials.servoBlue
+        );
+        gearHousing1.position.set(0, 1.3, 0.52);
+        group.add(gearHousing1);
+
+        const gearHousing2 = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.28, 0.28, 0.4, 16),
+            materials.servoBlue
+        );
+        gearHousing2.position.set(0, 1.3, -0.05);
+        group.add(gearHousing2);
+
+        const spline = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.24, 0.24, 0.32, 16),
+            materials.whiteHorn
+        );
+        spline.position.set(0, 1.6, 0.52);
+        group.add(spline);
+
+        const screw = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.1, 0.1, 0.36, 12),
+            materials.metalScrew
+        );
+        screw.position.set(0, 1.62, 0.52);
+        group.add(screw);
+
+        return group;
+    }
+
+    /**
+     * Helper: Build Waterproof Cable Gland (PG7 Compression Seal)
+     */
+    function createCableGland() {
+        const gland = new THREE.Group();
+
+        const lockNut = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.58, 0.58, 0.25, 6),
+            materials.rubberGrommet
+        );
+        lockNut.position.y = 0.125;
+        gland.add(lockNut);
+
+        const body = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.45, 0.48, 0.55, 16),
+            materials.rubberGrommet
+        );
+        body.position.y = 0.5;
+        gland.add(body);
+
+        const domeNut = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.36, 0.48, 0.35, 6),
+            materials.rubberGrommet
+        );
+        domeNut.position.y = 0.92;
+        gland.add(domeNut);
+
+        const oRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.52, 0.08, 10, 20),
+            materials.siliconeORing
+        );
+        oRing.rotation.x = Math.PI / 2;
+        oRing.position.y = 0.04;
+        gland.add(oRing);
+
+        return gland;
+    }
+
+    /**
+     * Helper: Build Internal X-Truss Reinforcement Core (4 Corner Pillars + Diagonal X-Bracing + Horizontal Baffle Plates + Central Isolated Conduit)
+     */
+    function createPillarInternalStructure(height) {
+        const coreGroup = new THREE.Group();
+        const coreSize = PILLAR_SIDE - 0.48;     // 3.52 cm fits snugly inside 4x4 cm waterproof outer shroud
+        const pillarThick = 0.46;                // Sturdy 4-corner vertical pillars
+        const halfSpan = coreSize / 2 - pillarThick / 2;
+        const plateThick = 0.32;
+        const clearH = Math.max(1.0, height - plateThick * 2);
+
+        // 1. 4 Corner Vertical Pillars + Diagonal X-Truss Bracing on all 4 faces
+        [-halfSpan, halfSpan].forEach(xPos => {
+            [-halfSpan, halfSpan].forEach(zPos => {
+                const cornerCol = new THREE.Mesh(
+                    new THREE.BoxGeometry(pillarThick, height - 0.1, pillarThick),
+                    materials.trussWhite
+                );
+                cornerCol.position.set(xPos, height / 2, zPos);
+                cornerCol.castShadow = true;
+                coreGroup.add(cornerCol);
+            });
+        });
+
+        // Adaptive X-Truss Diagonal Bracing across Left/Right & Front/Back faces
+        const tiers = Math.max(1, Math.round(height / 3.0)); // 3 tiers for 10 cm lower, 1 tier for 4 cm upper
+        const tierH = clearH / tiers;
+        const spanW = coreSize - pillarThick;
+
+        for (let t = 0; t < tiers; t++) {
+            const yCenter = plateThick + tierH * (t + 0.5);
+            const diagLen = Math.hypot(tierH, spanW);
+            const diagAngle = Math.atan2(spanW, tierH);
+
+            // X-bracing on Left & Right faces (both diagonals forming full 'X')
+            [-halfSpan, halfSpan].forEach(xFace => {
+                [1, -1].forEach(dir => {
+                    const braceLR = new THREE.Mesh(
+                        new THREE.BoxGeometry(pillarThick * 0.72, diagLen, 0.34),
+                        materials.trussWhite
+                    );
+                    braceLR.position.set(xFace, yCenter, 0);
+                    braceLR.rotation.x = diagAngle * dir;
+                    coreGroup.add(braceLR);
+                });
+            });
+
+            // X-bracing on Front & Back faces (both diagonals forming full 'X')
+            [-halfSpan, halfSpan].forEach(zFace => {
+                [1, -1].forEach(dir => {
+                    const braceFB = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.34, diagLen, pillarThick * 0.72),
+                        materials.trussWhite
+                    );
+                    braceFB.position.set(0, yCenter, zFace);
+                    braceFB.rotation.z = diagAngle * dir;
+                    coreGroup.add(braceFB);
+                });
+            });
+        }
+
+        // 2. Bottom, Top & Intermediate Horizontal Baffle / Collar Plates (Pelat Sekat Horizontal)
+        const numPlates = Math.max(2, tiers + 1);
+        for (let i = 0; i < numPlates; i++) {
+            const yPlate = plateThick / 2 + (i * (height - plateThick)) / (numPlates - 1);
+            const isEndCap = (i === 0 || i === numPlates - 1);
+            const plateMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(coreSize, plateThick, coreSize),
+                isEndCap ? materials.trussWhite : materials.internalRibAmber
+            );
+            plateMesh.position.y = yPlate;
+            plateMesh.castShadow = true;
+            coreGroup.add(plateMesh);
+        }
+
+        // 3. Central Isolated Waterproof Cable Conduit Tube (Running full height through middle of X-Truss)
+        const conduitOuter = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.54, 0.54, height - 0.08, 20),
+            materials.conduitPipe
+        );
+        conduitOuter.position.y = height / 2;
+        coreGroup.add(conduitOuter);
+
+        // Silicone Grommet Seals at top & bottom of central cable conduit
+        [0.14, height - 0.14].forEach(ySeal => {
+            const seal = new THREE.Mesh(
+                new THREE.TorusGeometry(0.46, 0.09, 12, 20),
+                materials.siliconeORing
+            );
+            seal.rotation.x = Math.PI / 2;
+            seal.position.y = ySeal;
+            coreGroup.add(seal);
+        });
+
+        // 4. Internal Servo Wires passing safely inside the central conduit
+        const wire1 = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.06, 0.06, height + 0.4, 8),
+            materials.wireOrange
+        );
+        wire1.position.set(-0.11, height / 2, 0);
+        coreGroup.add(wire1);
+
+        const wire2 = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.06, 0.06, height + 0.4, 8),
+            materials.wireRed
+        );
+        wire2.position.set(0.11, height / 2, 0);
+        coreGroup.add(wire2);
+
+        return coreGroup;
+    }
+
+    /**
+     * Helper: Build ESP32 DevKit V1 Microcontroller Module
+     */
+    function createESP32Module() {
+        const group = new THREE.Group();
+
+        const pcb = new THREE.Mesh(
+            new THREE.BoxGeometry(5.2, 0.18, 2.8),
+            materials.esp32Pcb
+        );
+        pcb.castShadow = true;
+        group.add(pcb);
+
+        const rfCan = new THREE.Mesh(
+            new THREE.BoxGeometry(1.85, 0.32, 1.65),
+            materials.rfShieldMetal
+        );
+        rfCan.position.set(1.3, 0.24, 0);
+        group.add(rfCan);
+
+        const antennaZone = new THREE.Mesh(
+            new THREE.BoxGeometry(0.65, 0.2, 1.65),
+            materials.slateDark
+        );
+        antennaZone.position.set(2.22, 0.12, 0);
+        group.add(antennaZone);
+
+        const usbPort = new THREE.Mesh(
+            new THREE.BoxGeometry(0.7, 0.32, 0.8),
+            materials.metalScrew
+        );
+        usbPort.position.set(-2.35, 0.24, 0);
+        group.add(usbPort);
+
+        [-1.22, 1.22].forEach(zRow => {
+            const header = new THREE.Mesh(
+                new THREE.BoxGeometry(4.4, 0.45, 0.25),
+                materials.slateDark
+            );
+            header.position.set(0, -0.22, zRow);
+            group.add(header);
+        });
+
+        return group;
+    }
+
+    /**
+     * Helper: Build Internal Power Bank Unit inside the 15x15x5 cm waterproof box
+     */
+    function createPowerBankModule() {
+        const group = new THREE.Group();
+        const pbBody = new THREE.Mesh(
+            new THREE.BoxGeometry(9.2, 2.2, 4.4),
+            materials.powerBankBody
+        );
+        pbBody.castShadow = true;
+        group.add(pbBody);
+
+        [-1.1, 1.1].forEach(zPort => {
+            const port = new THREE.Mesh(
+                new THREE.BoxGeometry(0.2, 0.65, 1.3),
+                materials.slateDark
+            );
+            port.position.set(4.55, 0.1, zPort);
+            group.add(port);
+        });
+
+        return group;
+    }
+
+    /**
+     * Helper: Build Visual CAD Dimension Ruler Line with End Ticks
+     */
+    function createVerticalRuler(height, offsetX, offsetZ, colorMat) {
+        const ruler = new THREE.Group();
+
+        const shaft = new THREE.Mesh(
+            new THREE.BoxGeometry(0.06, height, 0.06),
+            colorMat
+        );
+        shaft.position.set(offsetX, height / 2, offsetZ);
+        ruler.add(shaft);
+
+        [0, height].forEach(yPos => {
+            const tick = new THREE.Mesh(
+                new THREE.BoxGeometry(0.75, 0.06, 0.06),
+                colorMat
+            );
+            tick.position.set(offsetX - 0.25, yPos, offsetZ);
+            ruler.add(tick);
+        });
+
+        return ruler;
+    }
+
+    /**
+     * Build the 15 cm × 15 cm × 5 cm Fully Sealed Waterproof Block Base
+     * Features:
+     * - Solid closed outer top & side shell (no open gaps!)
+     * - Removable bottom waterproof lid with 8 perimeter stainless screws
+     * - Continuous Silicone O-Ring Perimeter Gasket
+     * - Internal ESP32, Power Bank, and Waterproof Cable Gland
+     */
+    function createWaterproofBlockBase() {
+        const group = new THREE.Group();
+
+        // 1. Bottom Waterproof Access Lid (Y: 0 to LID_THICKNESS = 0.55 cm)
+        bottomLidGroup = new THREE.Group();
+        group.add(bottomLidGroup);
+
+        const lidMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(BASE_LENGTH, LID_THICKNESS, BASE_WIDTH),
+            materials.graphiteBlock
+        );
+        lidMesh.position.set(0, LID_THICKNESS / 2, 0);
+        lidMesh.receiveShadow = true;
+        bottomLidGroup.add(lidMesh);
+
+        // 8 Perimeter Stainless Steel Sealing Screws around the bottom lid
+        const screwPositions = [
+            [-6.6, -6.6], [0, -6.6], [6.6, -6.6],
+            [-6.6, 0],               [6.6, 0],
+            [-6.6, 6.6],  [0, 6.6],  [6.6, 6.6]
+        ];
+        screwPositions.forEach(([sx, sz]) => {
+            const screw = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.24, 0.24, 0.14, 16),
+                materials.metalScrew
+            );
+            screw.position.set(sx, 0.06, sz);
+            bottomLidGroup.add(screw);
+        });
+
+        // 2. Continuous Silicone O-Ring Perimeter Gasket between Bottom Lid & Upper Housing
+        const gasketShape = new THREE.Shape();
+        const gHalfX = BASE_LENGTH / 2 - 0.32;
+        const gHalfZ = BASE_WIDTH / 2 - 0.32;
+        gasketShape.moveTo(-gHalfX, -gHalfZ);
+        gasketShape.lineTo(gHalfX, -gHalfZ);
+        gasketShape.lineTo(gHalfX, gHalfZ);
+        gasketShape.lineTo(-gHalfX, gHalfZ);
+        gasketShape.closePath();
+
+        const gasketHole = new THREE.Path();
+        gasketHole.moveTo(-(gHalfX - 0.22), -(gHalfZ - 0.22));
+        gasketHole.lineTo(gHalfX - 0.22, -(gHalfZ - 0.22));
+        gasketHole.lineTo(gHalfX - 0.22, gHalfZ - 0.22);
+        gasketHole.lineTo(-(gHalfX - 0.22), gHalfZ - 0.22);
+        gasketHole.closePath();
+        gasketShape.holes.push(gasketHole);
+
+        baseGasketMesh = new THREE.Mesh(
+            new THREE.ExtrudeGeometry(gasketShape, { depth: 0.16, bevelEnabled: false }),
+            materials.siliconeORing
+        );
+        baseGasketMesh.rotation.x = Math.PI / 2;
+        baseGasketMesh.position.set(0, LID_THICKNESS + 0.16, 0);
+        group.add(baseGasketMesh);
+
+        // 3. Upper Monolithic Sealed Enclosure Shell (Beveled corners + Hollow interior for ESP32 & Power Bank)
+        baseShellGroup = new THREE.Group();
+        group.add(baseShellGroup);
+
+        const shellWallH = BASE_HEIGHT - LID_THICKNESS; // 4.45 cm
+        const wallThick = 0.65;
+        const roofThick = 0.6;
+        const cornerRadius = 0.65;
+
+        // Top Solid Roof Deck with Beveled Rounded Corners (Completely closed 15x15 cm surface)
+        const roofShape = new THREE.Shape();
+        const rHalf = BASE_LENGTH / 2 - cornerRadius;
+        roofShape.moveTo(-rHalf, -BASE_WIDTH / 2);
+        roofShape.lineTo(rHalf, -BASE_WIDTH / 2);
+        roofShape.quadraticCurveTo(BASE_LENGTH / 2, -BASE_WIDTH / 2, BASE_LENGTH / 2, -rHalf);
+        roofShape.lineTo(BASE_LENGTH / 2, rHalf);
+        roofShape.quadraticCurveTo(BASE_LENGTH / 2, BASE_WIDTH / 2, rHalf, BASE_WIDTH / 2);
+        roofShape.lineTo(-rHalf, BASE_WIDTH / 2);
+        roofShape.quadraticCurveTo(-BASE_LENGTH / 2, BASE_WIDTH / 2, -BASE_LENGTH / 2, rHalf);
+        roofShape.lineTo(-BASE_LENGTH / 2, -rHalf);
+        roofShape.quadraticCurveTo(-BASE_LENGTH / 2, -BASE_WIDTH / 2, -rHalf, -BASE_WIDTH / 2);
+
+        const topRoof = new THREE.Mesh(
+            new THREE.ExtrudeGeometry(roofShape, { depth: roofThick, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 2 }),
+            materials.graphiteBlock
+        );
+        topRoof.rotation.x = Math.PI / 2;
+        topRoof.position.set(0, BASE_HEIGHT, 0);
+        topRoof.castShadow = true;
+        topRoof.receiveShadow = true;
+        baseShellGroup.add(topRoof);
+
+        // 4 Top Corner Countersunk Bolt Bosses (Visual waterproofing anchor detail)
+        [[-6.5, -6.5], [6.5, -6.5], [-6.5, 6.5], [6.5, 6.5]].forEach(([bx, bz]) => {
+            const topBolt = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.28, 0.28, 0.1, 16),
+                materials.slateDark
+            );
+            topBolt.position.set(bx, BASE_HEIGHT + 0.02, bz);
+            baseShellGroup.add(topBolt);
+        });
+
+        // 4 Side Perimeter Walls
+        const frontWall = new THREE.Mesh(
+            new THREE.BoxGeometry(BASE_LENGTH, shellWallH, wallThick),
+            materials.graphiteBlock
+        );
+        frontWall.position.set(0, LID_THICKNESS + shellWallH / 2, BASE_WIDTH / 2 - wallThick / 2);
+        frontWall.castShadow = true;
+        baseShellGroup.add(frontWall);
+
+        const backWall = new THREE.Mesh(
+            new THREE.BoxGeometry(BASE_LENGTH, shellWallH, wallThick),
+            materials.graphiteBlock
+        );
+        backWall.position.set(0, LID_THICKNESS + shellWallH / 2, -BASE_WIDTH / 2 + wallThick / 2);
+        backWall.castShadow = true;
+        baseShellGroup.add(backWall);
+
+        const leftWall = new THREE.Mesh(
+            new THREE.BoxGeometry(wallThick, shellWallH, BASE_WIDTH - wallThick * 2),
+            materials.graphiteBlock
+        );
+        leftWall.position.set(-BASE_LENGTH / 2 + wallThick / 2, LID_THICKNESS + shellWallH / 2, 0);
+        leftWall.castShadow = true;
+        baseShellGroup.add(leftWall);
+
+        const rightWall = new THREE.Mesh(
+            new THREE.BoxGeometry(wallThick, shellWallH, BASE_WIDTH - wallThick * 2),
+            materials.graphiteBlock
+        );
+        rightWall.position.set(BASE_LENGTH / 2 - wallThick / 2, LID_THICKNESS + shellWallH / 2, 0);
+        rightWall.castShadow = true;
+        baseShellGroup.add(rightWall);
+
+        // Raised Waterproof Center Boss & Silicone Shaft O-Ring Seal around Servo 1
+        const centerBoss = new THREE.Mesh(
+            new THREE.CylinderGeometry(2.6, 2.8, 0.45, 32),
+            materials.graphiteBlock
+        );
+        centerBoss.position.set(0, BASE_HEIGHT + 0.225, 0);
+        centerBoss.castShadow = true;
+        baseShellGroup.add(centerBoss);
+
+        const topRotarySeal = new THREE.Mesh(
+            new THREE.TorusGeometry(2.25, 0.14, 14, 32),
+            materials.siliconeORing
+        );
+        topRotarySeal.rotation.x = Math.PI / 2;
+        topRotarySeal.position.set(0, BASE_HEIGHT + 0.45, 0);
+        baseShellGroup.add(topRotarySeal);
+
+        // 4. Internal Power Bank & ESP32 Secured Inside the Sealed 15x15x5 cm Box
+        powerBankGroup = createPowerBankModule();
+        powerBankGroup.position.set(-2.0, 1.85, -4.2);
+        group.add(powerBankGroup);
+
+        esp32Group = createESP32Module();
+        esp32Group.position.set(3.8, 1.65, 3.6);
+        esp32Group.rotation.y = Math.PI / 5;
+        group.add(esp32Group);
+
+        // 5. Waterproof Cable Gland (Sealing wires passing from internal box up into Servo 1 & Mast)
+        cableGlandGroup = createCableGland();
+        cableGlandGroup.position.set(2.8, BASE_HEIGHT, 2.2);
+        group.add(cableGlandGroup);
+
+        // Sealed Internal & Conduit Wiring Curves
+        const wireCurve1 = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(3.2, 1.8, 3.1),
+            new THREE.Vector3(2.8, 3.8, 2.2),
+            new THREE.Vector3(2.8, BASE_HEIGHT + 0.85, 2.2),
+            new THREE.Vector3(0.4, BASE_HEIGHT + 1.0, 0.2),
+            new THREE.Vector3(0, BASE_HEIGHT + 1.5, 0)
+        ]);
+        group.add(new THREE.Mesh(new THREE.TubeGeometry(wireCurve1, 24, 0.065, 8, false), materials.wireOrange));
+
+        const wireCurve2 = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(3.4, 1.8, 2.9),
+            new THREE.Vector3(2.85, 3.8, 2.25),
+            new THREE.Vector3(2.85, BASE_HEIGHT + 0.85, 2.25),
+            new THREE.Vector3(0.45, BASE_HEIGHT + 1.05, 0.25),
+            new THREE.Vector3(0.1, BASE_HEIGHT + 1.5, 0)
+        ]);
+        group.add(new THREE.Mesh(new THREE.TubeGeometry(wireCurve2, 24, 0.065, 8, false), materials.wireRed));
+
+        // --- CAD DIMENSION LINES FOR BLOCK BASE (15 cm × 15 cm × 5 cm) ---
+        baseDimGroup = new THREE.Group();
+        group.add(baseDimGroup);
+
+        const lenBar = new THREE.Mesh(
+            new THREE.BoxGeometry(BASE_LENGTH, 0.06, 0.06),
+            materials.dimCyan
+        );
+        lenBar.position.set(0, 0.15, BASE_WIDTH / 2 + 0.85);
+        baseDimGroup.add(lenBar);
+
+        [-BASE_LENGTH / 2, BASE_LENGTH / 2].forEach(xEnd => {
+            const tick = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.9), materials.dimCyan);
+            tick.position.set(xEnd, 0.15, BASE_WIDTH / 2 + 0.45);
+            baseDimGroup.add(tick);
+        });
+
+        const widBar = new THREE.Mesh(
+            new THREE.BoxGeometry(0.06, 0.06, BASE_WIDTH),
+            materials.dimCyan
+        );
+        widBar.position.set(BASE_LENGTH / 2 + 0.85, 0.15, 0);
+        baseDimGroup.add(widBar);
+
+        [-BASE_WIDTH / 2, BASE_WIDTH / 2].forEach(zEnd => {
+            const tick = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.06), materials.dimCyan);
+            tick.position.set(BASE_LENGTH / 2 + 0.45, 0.15, zEnd);
+            baseDimGroup.add(tick);
+        });
+
+        const heightRuler = createVerticalRuler(BASE_HEIGHT, -BASE_LENGTH / 2 - 0.85, BASE_WIDTH / 2, materials.dimCyan);
+        baseDimGroup.add(heightRuler);
+
+        baseDimAnchor = new THREE.Object3D();
+        baseDimAnchor.position.set(0, 0.4, BASE_WIDTH / 2 + 1.2);
+        group.add(baseDimAnchor);
+
+        return group;
+    }
+
+    /**
+     * Build the Lower Static Vertical Pillar (4 cm × 4 cm, Height = 10 cm)
+     * - Solid Closed Outer Shell (Waterproof)
+     * - Internal Cross-Ribbing & Isolated Central Cable Conduit (NOT hollow!)
+     * - Rotary Labyrinth Drip Skirt at base + Waterproof U-Bracket at top
+     */
+    function createLowerPillarAndBracket() {
+        const group = new THREE.Group();
+
+        // 1. Overhanging Labyrinth Drip Skirt (Tudung Pelindung Air Bertingkat)
+        // Sheds rain/splashes away from the rotary base shaft seal
+        dripSkirtGroup = new THREE.Group();
+        group.add(dripSkirtGroup);
+
+        const outerSkirt = new THREE.Mesh(
+            new THREE.CylinderGeometry(2.55, 2.95, 0.85, 32, 1, true),
+            materials.bracketGrey
+        );
+        outerSkirt.material.side = THREE.DoubleSide;
+        outerSkirt.position.y = 0.25;
+        outerSkirt.castShadow = true;
+        dripSkirtGroup.add(outerSkirt);
+
+        const skirtTopCap = new THREE.Mesh(
+            new THREE.BoxGeometry(PILLAR_SIDE + 0.6, 0.42, PILLAR_SIDE + 0.6),
+            materials.bracketGrey
+        );
+        skirtTopCap.position.y = 0.65;
+        skirtTopCap.castShadow = true;
+        dripSkirtGroup.add(skirtTopCap);
+
+        // 2. Internal Non-Hollow Reinforcement Core (4-Pillar X-Truss + Horizontal Sekat + Central Conduit)
+        const internalCore = createPillarInternalStructure(LOWER_PILLAR_H);
+        group.add(internalCore);
+
+        lowerRibsAnchor = new THREE.Object3D();
+        lowerRibsAnchor.position.set(0, LOWER_PILLAR_H * 0.55, 0);
+        group.add(lowerRibsAnchor);
+
+        // 3. Solid Closed Waterproof Outer Shroud: 4 cm × 4 cm × 10 cm (Becomes semi-transparent in X-Ray mode & lifts in Exploded view)
+        lowerOuterShellGroup = new THREE.Group();
+        group.add(lowerOuterShellGroup);
+
+        const lowerOuterShell = new THREE.Mesh(
+            new THREE.BoxGeometry(PILLAR_SIDE, LOWER_PILLAR_H, PILLAR_SIDE),
+            materials.pillarShroud
+        );
+        lowerOuterShell.position.set(0, LOWER_PILLAR_H / 2, 0);
+        lowerOuterShell.castShadow = true;
+        lowerOuterShell.receiveShadow = true;
+        lowerOuterShellGroup.add(lowerOuterShell);
+
+        const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(PILLAR_SIDE, LOWER_PILLAR_H, PILLAR_SIDE));
+        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.45 }));
+        line.position.set(0, LOWER_PILLAR_H / 2, 0);
+        lowerOuterShellGroup.add(line);
+
+        // 4. Waterproof U-Bracket / Clevis Joint at Top of 10 cm Pillar
+        uBracketGroup = new THREE.Group();
+        uBracketGroup.position.set(0, LOWER_PILLAR_H, 0);
+        group.add(uBracketGroup);
+
+        const uBase = new THREE.Mesh(
+            new THREE.BoxGeometry(PILLAR_SIDE + 0.8, 0.45, PILLAR_SIDE + 0.8),
+            materials.bracketGrey
+        );
+        uBase.position.set(0, 0.225, 0);
+        uBase.castShadow = true;
+        uBracketGroup.add(uBase);
+
+        // Front & Back Sealed Clevis Walls + Dual Silicone Shaft O-Rings
+        const earZ = (PILLAR_SIDE + 0.8) / 2 - 0.24;
+        [-earZ, earZ].forEach(zPos => {
+            const wall = new THREE.Mesh(
+                new THREE.BoxGeometry(PILLAR_SIDE + 0.4, BRACKET_HEIGHT - 0.4, 0.48),
+                materials.bracketGrey
+            );
+            wall.position.set(0, (BRACKET_HEIGHT - 0.4) / 2 + 0.3, zPos);
+            wall.castShadow = true;
+            uBracketGroup.add(wall);
+
+            const roundedTop = new THREE.Mesh(
+                new THREE.CylinderGeometry((PILLAR_SIDE + 0.4) / 2, (PILLAR_SIDE + 0.4) / 2, 0.48, 28),
+                materials.bracketGrey
+            );
+            roundedTop.rotation.x = Math.PI / 2;
+            roundedTop.position.set(0, BRACKET_HEIGHT, zPos);
+            roundedTop.castShadow = true;
+            uBracketGroup.add(roundedTop);
+
+            // Silicone O-Ring Shaft Seal on inner face of clevis ear
+            const clevisORing = new THREE.Mesh(
+                new THREE.TorusGeometry(0.85, 0.11, 12, 24),
+                materials.siliconeORing
+            );
+            clevisORing.position.set(0, BRACKET_HEIGHT, zPos + (zPos > 0 ? -0.26 : 0.26));
+            uBracketGroup.add(clevisORing);
+
+            // Sealed Stainless Cap Bolt & Rubber Washer on outer face
+            const rubberWasher = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.62, 0.62, 0.12, 20),
+                materials.rubberGrommet
+            );
+            rubberWasher.rotation.x = Math.PI / 2;
+            rubberWasher.position.set(0, BRACKET_HEIGHT, zPos + (zPos > 0 ? 0.26 : -0.26));
+            uBracketGroup.add(rubberWasher);
+
+            const hexBolt = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.32, 0.32, 0.24, 6),
+                materials.metalScrew
+            );
+            hexBolt.rotation.x = Math.PI / 2;
+            hexBolt.position.set(0, BRACKET_HEIGHT, zPos + (zPos > 0 ? 0.34 : -0.34));
+            uBracketGroup.add(hexBolt);
+        });
+
+        // Side Splash Hoods enclosing Servo 2 inside the U-bracket cavity
+        [- (PILLAR_SIDE + 0.3) / 2, (PILLAR_SIDE + 0.3) / 2].forEach(xHood => {
+            const sideGuard = new THREE.Mesh(
+                new THREE.BoxGeometry(0.24, BRACKET_HEIGHT * 0.72, PILLAR_SIDE + 0.3),
+                materials.bracketGrey
+            );
+            sideGuard.position.set(xHood, BRACKET_HEIGHT * 0.42, 0);
+            uBracketGroup.add(sideGuard);
+        });
+
+        // Servo 2 mounted upright inside the sealed U-Bracket cavity
+        servo2Group = createSG90Servo();
+        servo2Group.rotation.x = Math.PI / 2;
+        servo2Group.position.set(0, BRACKET_HEIGHT - 0.55, -0.75);
+        uBracketGroup.add(servo2Group);
+
+        // 180° Tilt Protractor Arc above the U-bracket
+        const arcGeo = new THREE.RingGeometry(3.2, 4.1, 40, 1, 0, Math.PI);
+        const arcMesh = new THREE.Mesh(arcGeo, materials.protractorArc);
+        arcMesh.position.set(0, BRACKET_HEIGHT, 0);
+        uBracketGroup.add(arcMesh);
+
+        [0, Math.PI / 2, Math.PI].forEach(ang => {
+            const tick = new THREE.Mesh(
+                new THREE.BoxGeometry(0.1, 0.55, 0.1),
+                new THREE.MeshBasicMaterial({ color: ang === Math.PI / 2 ? 0x38bdf8 : 0x94a3b8 })
+            );
+            tick.position.set(Math.cos(ang) * 4.3, BRACKET_HEIGHT + Math.sin(ang) * 4.3, 0);
+            tick.rotation.z = ang - Math.PI / 2;
+            uBracketGroup.add(tick);
+        });
+
+        // Dimension Ruler for Lower Pillar (Height: 10 cm, Cross-section: 4×4 cm)
+        lowerDimGroup = createVerticalRuler(LOWER_PILLAR_H, -PILLAR_SIDE / 2 - 1.1, 0, materials.dimGold);
+        group.add(lowerDimGroup);
+
+        lowerDimAnchor = new THREE.Object3D();
+        lowerDimAnchor.position.set(-PILLAR_SIDE / 2 - 1.6, LOWER_PILLAR_H / 2, 0);
+        group.add(lowerDimAnchor);
+
+        return group;
+    }
+
+    /**
+     * Build the Upper Moving Vertical Pillar (4 cm × 4 cm, Height = 4 cm)
+     * - Solid Closed Outer Shell + Internal Cross-Ribbing (NOT hollow!)
+     * - Top Solid Waterproof Mounting Plate (11 cm × 7 cm) with Blind-Hole M3 Inserts
+     */
+    function createUpperPillarAndPlate() {
+        const group = new THREE.Group();
+
+        // Inner Pivot Block connecting cleanly inside the sealed U-bracket
+        const pivotHub = new THREE.Mesh(
+            new THREE.BoxGeometry(PILLAR_SIDE - 0.2, 1.4, PILLAR_SIDE - 0.6),
+            materials.bracketGrey
+        );
+        pivotHub.position.set(0, 0.3, 0);
+        pivotHub.castShadow = true;
+        group.add(pivotHub);
+
+        const pillarStartY = 0.9;
+
+        // 1. Internal Non-Hollow Reinforcement Core inside Upper 4 cm Pillar (4-Pillar X-Truss + Sekat + Conduit)
+        const upperCore = createPillarInternalStructure(UPPER_PILLAR_H);
+        upperCore.position.y = pillarStartY;
+        group.add(upperCore);
+
+        // 2. Solid Closed Waterproof Outer Shroud: 4 cm × 4 cm × 4 cm
+        upperOuterShellGroup = new THREE.Group();
+        group.add(upperOuterShellGroup);
+
+        const upperOuterShell = new THREE.Mesh(
+            new THREE.BoxGeometry(PILLAR_SIDE, UPPER_PILLAR_H, PILLAR_SIDE),
+            materials.pillarShroud
+        );
+        upperOuterShell.position.set(0, pillarStartY + UPPER_PILLAR_H / 2, 0);
+        upperOuterShell.castShadow = true;
+        upperOuterShell.receiveShadow = true;
+        upperOuterShellGroup.add(upperOuterShell);
+
+        const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(PILLAR_SIDE, UPPER_PILLAR_H, PILLAR_SIDE));
+        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.45 }));
+        line.position.set(0, pillarStartY + UPPER_PILLAR_H / 2, 0);
+        upperOuterShellGroup.add(line);
+
+        // 3. Top Solid Mounting Plate: 11 cm × 7 cm with Orange Perimeter Frame (Matching image_a1c1fc.png + Waterproof Blind-Hole M3 Inserts)
+        const plateBaseY = pillarStartY + UPPER_PILLAR_H;
+        topBoardGroup = new THREE.Group();
+        topBoardGroup.position.set(0, plateBaseY, 0);
+        group.add(topBoardGroup);
+
+        // Silicone Gasket Seal between Upper Pillar top and 11x7 cm Mounting Plate
+        const plateGasket = new THREE.Mesh(
+            new THREE.BoxGeometry(PILLAR_SIDE + 0.1, 0.12, PILLAR_SIDE + 0.1),
+            materials.siliconeORing
+        );
+        plateGasket.position.y = 0.04;
+        topBoardGroup.add(plateGasket);
+
+        const plateMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(PLATE_LENGTH, PLATE_THICKNESS, PLATE_WIDTH),
+            materials.trussWhite
+        );
+        plateMesh.position.y = PLATE_THICKNESS / 2 + 0.06;
+        plateMesh.castShadow = true;
+        plateMesh.receiveShadow = true;
+        topBoardGroup.add(plateMesh);
+
+        // Orange 3D-Printed Perimeter Rim Frame around the 11x7 cm Plate (Matching reference image_a1c1fc.png)
+        const rimThick = 0.22;
+        const rimH = PLATE_THICKNESS + 0.12;
+        [-PLATE_WIDTH / 2, PLATE_WIDTH / 2].forEach(zRim => {
+            const rimFB = new THREE.Mesh(
+                new THREE.BoxGeometry(PLATE_LENGTH + rimThick, rimH, rimThick),
+                materials.orangeRim
+            );
+            rimFB.position.set(0, rimH / 2 + 0.04, zRim);
+            rimFB.castShadow = true;
+            topBoardGroup.add(rimFB);
+        });
+
+        [-PLATE_LENGTH / 2, PLATE_LENGTH / 2].forEach(xRim => {
+            const rimLR = new THREE.Mesh(
+                new THREE.BoxGeometry(rimThick, rimH, PLATE_WIDTH + rimThick),
+                materials.orangeRim
+            );
+            rimLR.position.set(xRim, rimH / 2 + 0.04, 0);
+            rimLR.castShadow = true;
+            topBoardGroup.add(rimLR);
+        });
+
+        // Subtle 1 cm Grid Overlay on Top Surface of the 11x7 cm Plate
+        const plateGrid = new THREE.GridHelper(PLATE_LENGTH - 0.2, 11, 0x94a3b8, 0xcbd5e1);
+        plateGrid.scale.set(1, 1, (PLATE_WIDTH - 0.2) / (PLATE_LENGTH - 0.2));
+        plateGrid.position.y = PLATE_THICKNESS + 0.07;
+        topBoardGroup.add(plateGrid);
+
+        // 4 Center Flange Bolts + Corner Blind-Hole M3 Threaded Inserts (Waterproof, non-piercing)
+        [[-0.95, -0.7], [0.95, -0.7], [-0.95, 0.7], [0.95, 0.7]].forEach(([bx, bz]) => {
+            const centerBolt = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.18, 0.18, 0.14, 16),
+                materials.metalScrew
+            );
+            centerBolt.position.set(bx, PLATE_THICKNESS + 0.11, bz);
+            topBoardGroup.add(centerBolt);
+        });
+
+        const holeCols = [-4.4, -2.2, 2.2, 4.4];
+        const holeRows = [-2.5, 2.5];
+        holeCols.forEach(hx => {
+            holeRows.forEach(hz => {
+                const blindInsert = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.16, 0.16, 0.1, 16),
+                    materials.slateDark
+                );
+                blindInsert.position.set(hx, PLATE_THICKNESS + 0.04, hz);
+                topBoardGroup.add(blindInsert);
+            });
+        });
+
+        // CAD Dimension Lines for the 11 cm × 7 cm Mounting Plate
+        boardDimGroup = new THREE.Group();
+        topBoardGroup.add(boardDimGroup);
+
+        const lenBar = new THREE.Mesh(
+            new THREE.BoxGeometry(PLATE_LENGTH, 0.06, 0.06),
+            materials.dimEmerald
+        );
+        lenBar.position.set(0, PLATE_THICKNESS + 0.16, PLATE_WIDTH / 2 + 0.65);
+        boardDimGroup.add(lenBar);
+
+        [-PLATE_LENGTH / 2, PLATE_LENGTH / 2].forEach(xEnd => {
+            const tick = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.7), materials.dimEmerald);
+            tick.position.set(xEnd, PLATE_THICKNESS + 0.16, PLATE_WIDTH / 2 + 0.35);
+            boardDimGroup.add(tick);
+        });
+
+        const widBar = new THREE.Mesh(
+            new THREE.BoxGeometry(0.06, 0.06, PLATE_WIDTH),
+            materials.dimEmerald
+        );
+        widBar.position.set(PLATE_LENGTH / 2 + 0.65, PLATE_THICKNESS + 0.16, 0);
+        boardDimGroup.add(widBar);
+
+        [-PLATE_WIDTH / 2, PLATE_WIDTH / 2].forEach(zEnd => {
+            const tick = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.06), materials.dimEmerald);
+            tick.position.set(PLATE_LENGTH / 2 + 0.35, PLATE_THICKNESS + 0.16, zEnd);
+            boardDimGroup.add(tick);
+        });
+
+        boardDimAnchor = new THREE.Object3D();
+        boardDimAnchor.position.set(0, PLATE_THICKNESS + 0.4, PLATE_WIDTH / 2 + 1.0);
+        topBoardGroup.add(boardDimAnchor);
+
+        // Dimension Ruler for Upper Pillar (Height: 4 cm, Cross-section: 4×4 cm)
+        upperDimGroup = createVerticalRuler(UPPER_PILLAR_H, -PILLAR_SIDE / 2 - 1.1, 0, materials.dimGold);
+        upperDimGroup.position.y = pillarStartY;
+        group.add(upperDimGroup);
+
+        upperDimAnchor = new THREE.Object3D();
+        upperDimAnchor.position.set(-PILLAR_SIDE / 2 - 1.6, pillarStartY + UPPER_PILLAR_H / 2, 0);
+        group.add(upperDimAnchor);
+
+        // Tip Marker for Floating Plate Label
+        tipMarker = new THREE.Object3D();
+        tipMarker.position.set(0, PLATE_THICKNESS + 0.45, 0);
+        topBoardGroup.add(tipMarker);
+
+        return group;
+    }
+
+    /**
+     * Camera View Presets
+     */
+    window.setCameraView = function(view) {
+        switch (view) {
+            case 'iso':
+                cameraSpherical = { radius: 42, theta: Math.PI / 4.8, phi: Math.PI / 2.7 };
+                cameraTarget.set(0, 10.5, 0);
+                break;
+            case 'front':
+                cameraSpherical = { radius: 43, theta: 0, phi: Math.PI / 2.2 };
+                cameraTarget.set(0, 10.5, 0);
+                break;
+            case 'side':
+                cameraSpherical = { radius: 43, theta: Math.PI / 2, phi: Math.PI / 2.2 };
+                cameraTarget.set(0, 10.5, 0);
+                break;
+            case 'top':
+                cameraSpherical = { radius: 44, theta: 0, phi: 0.12 };
+                cameraTarget.set(0, 6.0, 0);
+                break;
+        }
+        updateCameraPosition();
+    };
+
+    /**
+     * Initialize Scene, Lighting, Grid, and Robot Assembly
+     */
+    function init() {
+        const container = document.getElementById('canvas-container');
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0f172a);
+        scene.fog = new THREE.FogExp2(0x0f172a, 0.011);
+
+        camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 250);
+        updateCameraPosition();
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        container.insertBefore(renderer.domElement, container.firstChild);
+
+        // Studio Lighting Setup
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x1e293b, 0.82);
+        hemiLight.position.set(0, 35, 0);
+        scene.add(hemiLight);
+
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
+        keyLight.position.set(18, 32, 22);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.width = 2048;
+        keyLight.shadow.mapSize.height = 2048;
+        keyLight.shadow.camera.near = 2;
+        keyLight.shadow.camera.far = 80;
+        const d = 22;
+        keyLight.shadow.camera.left = -d;
+        keyLight.shadow.camera.right = d;
+        keyLight.shadow.camera.top = d + 8;
+        keyLight.shadow.camera.bottom = -d;
+        keyLight.shadow.bias = -0.0005;
+        scene.add(keyLight);
+
+        const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+        rimLight.position.set(-18, 16, -16);
+        scene.add(rimLight);
+
+        // Ground Grid & Shadow Receiver
+        const groundGeo = new THREE.PlaneGeometry(100, 100);
+        const groundMat = new THREE.ShadowMaterial({ opacity: 0.35 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        const gridHelper = new THREE.GridHelper(44, 44, 0x334155, 0x1e293b);
+        gridHelper.position.y = 0.01;
+        scene.add(gridHelper);
+
+        // --- ASSEMBLE ROBOT HIERARCHY (VERSI 3.1) ---
+        // --- ASSEMBLE ROBOT HIERARCHY (VERSI 3.3 WATERPROOF & X-TRUSS CORE) ---
+        // 1. Sealed 15 × 15 × 5 cm Waterproof Block Base (housing ESP32, Power Bank & Cable Gland)
+        baseGroup = createWaterproofBlockBase();
+        scene.add(baseGroup);
+
+        // 2. Servo 1 (Waterproof Base Rotation Servo - mounted inside isolated central boss)
+        servo1Group = createSG90Servo();
+        servo1Group.position.set(0, 3.65, -0.55);
+        baseGroup.add(servo1Group);
+
+        // 3. Pan Turret Group (Rotates around Y-axis driven by Servo 1)
+        panTurretGroup = new THREE.Group();
+        panTurretGroup.position.set(0, BASE_HEIGHT + 0.38, 0);
+        scene.add(panTurretGroup);
+
+        // Lower Solid Pillar (10 cm height, 4×4 cm, filled with cross-ribs & conduit) + Sealed U-Bracket
+        lowerPillarGroup = createLowerPillarAndBracket();
+        panTurretGroup.add(lowerPillarGroup);
+
+        // 4. Tilt Arm Group (Pivots around Z-axis at top of U-Bracket driven by Servo 2)
+        tiltArmGroup = new THREE.Group();
+        tiltArmGroup.position.set(0, LOWER_PILLAR_H + BRACKET_HEIGHT, 0);
+        lowerPillarGroup.add(tiltArmGroup);
+
+        // Upper Solid Pillar (4 cm height, 4×4 cm, filled with cross-ribs) + Top Blind-Hole Plate (11 × 7 cm)
+        const upperSection = createUpperPillarAndPlate();
+        tiltArmGroup.add(upperSection);
+
+        setupEvents();
+        animate();
+    }
+
+    /**
+     * Update Camera Spherical Coordinates
+     */
+    function updateCameraPosition() {
+        camera.position.x = cameraTarget.x + cameraSpherical.radius * Math.sin(cameraSpherical.phi) * Math.sin(cameraSpherical.theta);
+        camera.position.y = cameraTarget.y + cameraSpherical.radius * Math.cos(cameraSpherical.phi);
+        camera.position.z = cameraTarget.z + cameraSpherical.radius * Math.sin(cameraSpherical.phi) * Math.cos(cameraSpherical.theta);
+        camera.lookAt(cameraTarget);
+    }
+
+    /**
+     * Format Servo 2 Degree Label cleanly
+     */
+    function formatServo2Text(deg) {
+        const rounded = Math.round(deg);
+        if (rounded === 90) return `90° (Tegak)`;
+        if (rounded < 90) return `${rounded}° (Kiri)`;
+        return `${rounded}° (Kanan)`;
+    }
+
+    /**
+     * Project 3D world coordinates to 2D screen badges
+     */
+    function updateAnnotations() {
+        const container = document.getElementById('labels-container');
+        if (!showLabels && !showDimensions) {
+            container.style.opacity = '0';
+            return;
+        }
+        container.style.opacity = '1';
+
+        const points = [
+            { id: 'label-servo1', obj: servo1Group, offset: new THREE.Vector3(-2.8, 1.4, 0), visible: showLabels },
+            { id: 'label-servo2', obj: servo2Group, offset: new THREE.Vector3(3.1, 0.4, 0), visible: showLabels },
+            { id: 'label-esp32', obj: esp32Group, offset: new THREE.Vector3(0.6, 1.5, 0.5), visible: showLabels },
+            { id: 'label-ribs', obj: lowerRibsAnchor, offset: new THREE.Vector3(2.8, 0, 0), visible: showLabels },
+            { id: 'label-tip', obj: tipMarker, offset: new THREE.Vector3(0, 0.85, 0), visible: showLabels },
+            { id: 'label-dim-lower', obj: lowerDimAnchor, offset: new THREE.Vector3(-0.6, 0, 0), visible: showDimensions },
+            { id: 'label-dim-upper', obj: upperDimAnchor, offset: new THREE.Vector3(-0.6, 0, 0), visible: showDimensions },
+            { id: 'label-dim-board', obj: boardDimAnchor, offset: new THREE.Vector3(0, 0.3, 0), visible: showDimensions },
+            { id: 'label-dim-base', obj: baseDimAnchor, offset: new THREE.Vector3(0, 0.25, 0), visible: showDimensions }
+        ];
+
+        const tempV = new THREE.Vector3();
+        points.forEach(item => {
+            const el = document.getElementById(item.id);
+            if (!el || !item.obj) return;
+
+            if (!item.visible) {
+                el.style.opacity = '0';
+                return;
+            }
+
+            item.obj.getWorldPosition(tempV);
+            tempV.add(item.offset);
+            tempV.project(camera);
+
+            const x = (tempV.x * 0.5 + 0.5) * window.innerWidth;
+            const y = (-(tempV.y * 0.5) + 0.5) * window.innerHeight;
+
+            if (tempV.z > 1) {
+                el.style.opacity = '0';
+            } else {
+                el.style.opacity = '1';
+                el.style.left = `${x}px`;
+                el.style.top = `${y}px`;
+            }
+        });
+    }
+
+    /**
+     * Setup UI Sliders, Buttons, and Mouse/Touch Orbit Controls
+     */
+    function setupEvents() {
+        const s1Slider = document.getElementById('servo1-slider');
+        const s2Slider = document.getElementById('servo2-slider');
+        const s1Val = document.getElementById('servo1-val');
+        const s2Val = document.getElementById('servo2-val');
+        const btnXray = document.getElementById('btn-xray');
+        const btnAuto = document.getElementById('btn-auto');
+        const btnExplode = document.getElementById('btn-explode');
+        const btnDim = document.getElementById('btn-dim');
+        const btnWireframe = document.getElementById('btn-wireframe');
+        const btnLabels = document.getElementById('btn-labels');
+        const btnReset = document.getElementById('btn-reset');
+
+        function applyXrayState(enabled) {
+            isXrayMode = enabled;
+            const shellOpacity = isXrayMode ? 0.2 : 1.0;
+            materials.graphiteBlock.opacity = shellOpacity;
+            materials.pillarShroud.opacity = shellOpacity;
+            materials.bracketGrey.opacity = isXrayMode ? 0.35 : 1.0;
+
+            materials.graphiteBlock.depthWrite = !isXrayMode;
+            materials.pillarShroud.depthWrite = !isXrayMode;
+            materials.bracketGrey.depthWrite = !isXrayMode;
+
+            btnXray.innerHTML = isXrayMode
+                ? `<svg class="w-4 h-4 text-cyan-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg> X-Ray / Rangka X-Truss Dalam: ON`
+                : `<svg class="w-4 h-4 text-cyan-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg> X-Ray / Lihat Rangka X-Truss Dalam: Off`;
+
+            if (isXrayMode) {
+                btnXray.classList.remove('bg-cyan-600/30', 'text-cyan-200');
+                btnXray.classList.add('bg-cyan-500', 'text-slate-950', 'border-cyan-300');
+            } else {
+                btnXray.classList.add('bg-cyan-600/30', 'text-cyan-200');
+                btnXray.classList.remove('bg-cyan-500', 'text-slate-950', 'border-cyan-300');
+            }
+        }
+
+        btnXray.addEventListener('click', () => {
+            applyXrayState(!isXrayMode);
+        });
+
+        function setServo2(val) {
+            isAutoMode = false;
+            updateAutoBtnUI();
+            tiltAngleDeg = val;
+            s2Slider.value = val;
+            s2Val.textContent = formatServo2Text(val);
+        }
+
+        s1Slider.addEventListener('input', (e) => {
+            isAutoMode = false;
+            updateAutoBtnUI();
+            panAngleDeg = parseFloat(e.target.value);
+            s1Val.textContent = `${Math.round(panAngleDeg)}°`;
+        });
+
+        s2Slider.addEventListener('input', (e) => {
+            setServo2(parseFloat(e.target.value));
+        });
+
+        // Quick Preset Buttons for Servo 2 (0° Left, 90° Straight Up, 180° Right)
+        document.getElementById('btn-left').addEventListener('click', () => setServo2(0));
+        document.getElementById('btn-up').addEventListener('click', () => setServo2(90));
+        document.getElementById('btn-right').addEventListener('click', () => setServo2(180));
+
+        function updateAutoBtnUI() {
+            if (isAutoMode) {
+                btnAuto.classList.remove('bg-slate-800', 'text-slate-200');
+                btnAuto.classList.add('bg-emerald-600', 'text-white', 'border-emerald-400');
+            } else {
+                btnAuto.classList.add('bg-slate-800', 'text-slate-200');
+                btnAuto.classList.remove('bg-emerald-600', 'text-white', 'border-emerald-400');
+            }
+        }
+
+        btnAuto.addEventListener('click', () => {
+            isAutoMode = !isAutoMode;
+            updateAutoBtnUI();
+        });
+
+        btnExplode.addEventListener('click', () => {
+            isExploded = !isExploded;
+            if (isExploded) {
+                btnExplode.classList.remove('bg-slate-800', 'text-slate-200');
+                btnExplode.classList.add('bg-amber-600', 'text-white', 'border-amber-400');
+            } else {
+                btnExplode.classList.add('bg-slate-800', 'text-slate-200');
+                btnExplode.classList.remove('bg-amber-600', 'text-white', 'border-amber-400');
+            }
+        });
+
+        btnWireframe.addEventListener('click', () => {
+            isWireframe = !isWireframe;
+            btnWireframe.classList.toggle('bg-sky-600', isWireframe);
+            btnWireframe.classList.toggle('text-white', isWireframe);
+            Object.values(materials).forEach(mat => {
+                if ('wireframe' in mat) mat.wireframe = isWireframe;
+            });
+        });
+
+        btnLabels.addEventListener('click', () => {
+            showLabels = !showLabels;
+            btnLabels.textContent = showLabels ? 'Label: On' : 'Label: Off';
+            btnLabels.classList.toggle('opacity-60', !showLabels);
+        });
+
+        btnDim.addEventListener('click', () => {
+            showDimensions = !showDimensions;
+            btnDim.textContent = showDimensions ? 'Ukuran: On' : 'Ukuran: Off';
+            btnDim.classList.toggle('opacity-60', !showDimensions);
+            if (lowerDimGroup) lowerDimGroup.visible = showDimensions;
+            if (upperDimGroup) upperDimGroup.visible = showDimensions;
+            if (boardDimGroup) boardDimGroup.visible = showDimensions;
+            if (baseDimGroup) baseDimGroup.visible = showDimensions;
+        });
+
+        btnReset.addEventListener('click', () => {
+            isAutoMode = false;
+            isExploded = false;
+            applyXrayState(false);
+            updateAutoBtnUI();
+            btnExplode.classList.add('bg-slate-800', 'text-slate-200');
+            btnExplode.classList.remove('bg-amber-600', 'text-white', 'border-amber-400');
+
+            panAngleDeg = 90;
+            tiltAngleDeg = 90;
+            s1Slider.value = 90;
+            s2Slider.value = 90;
+            s1Val.textContent = '90°';
+            s2Val.textContent = '90° (Tegak)';
+
+            window.setCameraView('iso');
+        });
+
+        // ESP32 Code Modal Events
+        const codeModal = document.getElementById('code-modal');
+        const btnCopyCode = document.getElementById('btn-copy-code');
+        document.getElementById('btn-code-modal').addEventListener('click', () => {
+            codeModal.classList.remove('hidden');
+            codeModal.classList.add('flex');
+        });
+        document.getElementById('btn-close-modal').addEventListener('click', () => {
+            codeModal.classList.add('hidden');
+            codeModal.classList.remove('flex');
+        });
+        btnCopyCode.addEventListener('click', () => {
+            const codeText = document.getElementById('esp32-code-block').innerText;
+            const tempArea = document.createElement('textarea');
+            tempArea.value = codeText;
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempArea);
+            btnCopyCode.textContent = 'Tersalin ✓';
+            setTimeout(() => { btnCopyCode.textContent = 'Salin Kode'; }, 2000);
+        });
+
+        // Mouse & Touch Orbit + Right-Click Pan Controls on Canvas
+        const dom = renderer.domElement;
+
+        dom.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        dom.addEventListener('mousedown', (e) => {
+            if (e.button === 2) {
+                isPanning = true;
+            } else {
+                isDragging = true;
+            }
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+            isPanning = false;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            const deltaX = e.clientX - previousMousePosition.x;
+            const deltaY = e.clientY - previousMousePosition.y;
+
+            if (isDragging) {
+                cameraSpherical.theta -= deltaX * 0.0075;
+                cameraSpherical.phi = Math.max(0.12, Math.min(Math.PI / 2 - 0.04, cameraSpherical.phi - deltaY * 0.0075));
+                updateCameraPosition();
+            } else if (isPanning) {
+                cameraTarget.y = Math.max(1, Math.min(22, cameraTarget.y + deltaY * 0.03));
+                updateCameraPosition();
+            }
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+
+        dom.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            cameraSpherical.radius = Math.max(15, Math.min(68, cameraSpherical.radius + e.deltaY * 0.02));
+            updateCameraPosition();
+        }, { passive: false });
+
+        // Touch support for mobile
+        let lastTouchDist = 0;
+        dom.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) {
+                isDragging = true;
+                previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            } else if (e.touches.length === 2) {
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                lastTouchDist = Math.hypot(dx, dy);
+            }
+        }, { passive: true });
+
+        dom.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 1 && isDragging) {
+                const deltaX = e.touches[0].clientX - previousMousePosition.x;
+                const deltaY = e.touches[0].clientY - previousMousePosition.y;
+                cameraSpherical.theta -= deltaX * 0.008;
+                cameraSpherical.phi = Math.max(0.12, Math.min(Math.PI / 2 - 0.04, cameraSpherical.phi - deltaY * 0.008));
+                updateCameraPosition();
+                previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            } else if (e.touches.length === 2) {
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                const dist = Math.hypot(dx, dy);
+                const delta = lastTouchDist - dist;
+                cameraSpherical.radius = Math.max(15, Math.min(68, cameraSpherical.radius + delta * 0.06));
+                updateCameraPosition();
+                lastTouchDist = dist;
+            }
+        }, { passive: true });
+
+        dom.addEventListener('touchend', () => {
+            isDragging = false;
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    }
+
+    /**
+     * Main Render & Kinematics Loop
+     */
+    function animate() {
+        requestAnimationFrame(animate);
+        const elapsed = clock.getElapsedTime();
+
+        // Handle Auto Simulation Demo
+        if (isAutoMode) {
+            panAngleDeg = 90 + Math.sin(elapsed * 1.1) * 65;
+            tiltAngleDeg = 90 + Math.sin(elapsed * 2.2) * 85; // Sweeps smoothly between 5° (Left) and 175° (Right)
+
+            document.getElementById('servo1-slider').value = panAngleDeg;
+            document.getElementById('servo2-slider').value = tiltAngleDeg;
+            document.getElementById('servo1-val').textContent = `${Math.round(panAngleDeg)}°`;
+            document.getElementById('servo2-val').textContent = formatServo2Text(tiltAngleDeg);
+        }
+
+        // Smoothly interpolate Exploded View factor
+        const targetExplode = isExploded ? 1 : 0;
+        explodeFactor += (targetExplode - explodeFactor) * 0.1;
+
+        // Apply Exploded Offsets so user can inspect waterproof seals, O-rings, internal ribs & electronics
+        if (bottomLidGroup) bottomLidGroup.position.y = -explodeFactor * 2.4;
+        if (baseGasketMesh) baseGasketMesh.position.y = (LID_THICKNESS + 0.16) - explodeFactor * 1.1;
+        if (baseShellGroup) baseShellGroup.position.y = explodeFactor * 2.2;
+        if (esp32Group) esp32Group.position.y = 1.65 + explodeFactor * 0.8;
+        if (powerBankGroup) powerBankGroup.position.y = 1.85 + explodeFactor * 0.8;
+        if (cableGlandGroup) cableGlandGroup.position.y = BASE_HEIGHT + explodeFactor * 3.4;
+        if (servo1Group) servo1Group.position.y = 3.65 + explodeFactor * 3.6;
+        if (panTurretGroup) panTurretGroup.position.y = (BASE_HEIGHT + 0.38) + explodeFactor * 5.2;
+        if (lowerOuterShellGroup) lowerOuterShellGroup.position.x = -explodeFactor * 5.2;
+        if (tiltArmGroup) tiltArmGroup.position.y = (LOWER_PILLAR_H + BRACKET_HEIGHT) + explodeFactor * 3.6;
+        if (upperOuterShellGroup) upperOuterShellGroup.position.x = explodeFactor * 5.2;
+        if (topBoardGroup) topBoardGroup.position.y = (0.9 + UPPER_PILLAR_H) + explodeFactor * 2.8;
+
+        // Apply Servo 1 (Pan / Yaw around Y-axis: 90° = front)
+        const panRad = THREE.MathUtils.degToRad(panAngleDeg - 90);
+        panTurretGroup.rotation.y = panRad;
+
+        // Apply Servo 2 (Swing Left-Up-Right around Z-axis)
+        // tiltAngleDeg = 90° -> rotation.z = 0 (Straight Up +Y)
+        // tiltAngleDeg = 0°  -> rotation.z = +90° (Swings Left -X)
+        // tiltAngleDeg = 180° -> rotation.z = -90° (Swings Right +X)
+        const swingRad = THREE.MathUtils.degToRad(90 - tiltAngleDeg);
+        tiltArmGroup.rotation.z = swingRad;
+
+        updateAnnotations();
+        renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+        init();
+    };
+</script>
+</body>
+</html>
